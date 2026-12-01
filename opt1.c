@@ -185,7 +185,7 @@ static void run_file_mode(const char* path) {
     fclose(fp);
 }
 
-int main(int argc, char* argv[]) {
+static int main(int argc, char* argv[]) {
     if (argc > 1) {
         run_file_mode(argv[1]);
         return 0;
