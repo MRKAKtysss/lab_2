@@ -18,8 +18,12 @@ typedef struct {
     int  num_letters;
 
     int  is_leading[MAX_LETTERS];
-
     int  letter_idx[256];
+
+    int  num_cols;
+    int  col_addends[MAX_WORD_LEN][MAX_WORDS];
+    int  col_num_addends[MAX_WORD_LEN];
+    int  col_result[MAX_WORD_LEN];
 } Rebus;
 
 static int is_letter_char(char c) { return c >= 'A' && c <= 'Z'; }
@@ -88,54 +92,119 @@ static int parse_rebus(const char* line, Rebus* rebus) {
     if (strlen(rebus->result) > 1)
         rebus->is_leading[rebus->letter_idx[(unsigned char)rebus->result[0]]] = 1;
 
+    int rlen = (int)strlen(rebus->result);
+    int max_len = rlen;
+    for (int i = 0; i < rebus->num_addends; i++) {
+        int wlen = (int)strlen(rebus->addends[i]);
+        if (wlen > max_len) max_len = wlen;
+    }
+    rebus->num_cols = max_len;
+
+    for (int c = 0; c < max_len; c++) {
+        rebus->col_num_addends[c] = 0;
+        rebus->col_result[c] = -1;
+    }
+
+    for (int i = 0; i < rebus->num_addends; i++) {
+        int wlen = (int)strlen(rebus->addends[i]);
+        for (int p = 0; p < wlen; p++) {
+            char ch = rebus->addends[i][wlen - 1 - p];
+            int L = rebus->letter_idx[(unsigned char)ch];
+            rebus->col_addends[p][rebus->col_num_addends[p]++] = L;
+        }
+    }
+
+    for (int p = 0; p < rlen; p++) {
+        char ch = rebus->result[rlen - 1 - p];
+        rebus->col_result[p] = rebus->letter_idx[(unsigned char)ch];
+    }
+
     return rebus->num_addends >= 2 && rebus->num_letters <= MAX_LETTERS;
 }
 
-static long word_value(const char* word, const int* digits, const Rebus* rebus) {
-    long v = 0;
+static long long word_value(const char* word, const int* digits, const Rebus* rebus) {
+    long long v = 0;
     for (const char* c = word; *c; c++)
         v = v * 10 + digits[rebus->letter_idx[(unsigned char)*c]];
     return v;
 }
 
-static int check_solution(const Rebus* rebus, const int* digits) {
-    long sum = 0;
-    for (int i = 0; i < rebus->num_addends; i++)
-        sum += word_value(rebus->addends[i], digits, rebus);
-    return sum == word_value(rebus->result, digits, rebus);
-}
-
-static int digits[MAX_LETTERS];
+static int digits[MAX_LETTERS]; 
 static int used[10];
 
-static int solve_recursive(const Rebus* rebus, int idx) {
-    if (idx == rebus->num_letters)
-        return check_solution(rebus, digits);
+static int solve_column(const Rebus* rebus, int col, int carry);
 
+static int try_assign(const Rebus* rebus, int col, int carry,
+    const int* list, int n, int idx) {
+    if (idx == n) {
+        int sum = carry;
+        for (int k = 0; k < rebus->col_num_addends[col]; k++)
+            sum += digits[rebus->col_addends[col][k]];
+
+        int res = sum % 10;
+        int new_carry = sum / 10;
+
+        int rl = rebus->col_result[col];
+        if (rl < 0) {
+            if (res != 0) return 0;
+            return solve_column(rebus, col + 1, new_carry);
+        }
+        if (digits[rl] >= 0) {
+            if (digits[rl] != res) return 0;
+            return solve_column(rebus, col + 1, new_carry);
+        }
+        if (used[res]) return 0;
+        if (res == 0 && rebus->is_leading[rl]) return 0;
+        digits[rl] = res;
+        used[res] = 1;
+        if (solve_column(rebus, col + 1, new_carry)) return 1;
+        used[res] = 0;
+        digits[rl] = -1;
+        return 0;
+    }
+
+    int L = list[idx];
     for (int d = 0; d <= 9; d++) {
         if (used[d]) continue;
-
-        if (d == 0 && rebus->is_leading[idx]) continue;
-
+        if (d == 0 && rebus->is_leading[L]) continue;
+        digits[L] = d;
         used[d] = 1;
-        digits[idx] = d;
-        if (solve_recursive(rebus, idx + 1)) return 1;
+        if (try_assign(rebus, col, carry, list, n, idx + 1)) return 1;
         used[d] = 0;
+        digits[L] = -1;
     }
     return 0;
 }
 
+static int solve_column(const Rebus* rebus, int col, int carry) {
+    if (col == rebus->num_cols)
+        return carry == 0;
+    int list[MAX_LETTERS];
+    int n = 0;
+    for (int k = 0; k < rebus->col_num_addends[col]; k++) {
+        int L = rebus->col_addends[col][k];
+        if (digits[L] < 0) {
+            int dup = 0;
+            for (int j = 0; j < n; j++) if (list[j] == L) { dup = 1; break; }
+            if (!dup) list[n++] = L;
+        }
+    }
+
+    return try_assign(rebus, col, carry, list, n, 0);
+}
+
 static int solve(const Rebus* rebus) {
     memset(used, 0, sizeof(used));
-    return solve_recursive(rebus, 0);
+    for (int i = 0; i < MAX_LETTERS; i++) digits[i] = -1;
+    return solve_column(rebus, 0, 0);
 }
 
 static void print_solution(const Rebus* rebus, const int* digits) {
     for (int i = 0; i < rebus->num_addends; i++) {
         if (i > 0) printf(" + ");
-        printf("%ld", word_value(rebus->addends[i], digits, rebus));
+        printf("%lld", word_value(rebus->addends[i], digits, rebus));
     }
-    printf(" = %ld\n", word_value(rebus->result, digits, rebus));
+    printf(" = %lld\n", word_value(rebus->result, digits, rebus));
 }
 
 static void process_line(const char* line) {
@@ -185,7 +254,7 @@ static void run_file_mode(const char* path) {
     fclose(fp);
 }
 
-static int main(int argc, char* argv[]) {
+int main(int argc, char* argv[]) {
     if (argc > 1) {
         run_file_mode(argv[1]);
         return 0;
