@@ -17,12 +17,12 @@ typedef struct {
     char letters[MAX_LETTERS];
     int  num_letters;
 
+    int  is_leading[MAX_LETTERS];
+
     int  letter_idx[256];
 } Rebus;
 
-static int is_letter_char(char c) {
-    return c >= 'A' && c <= 'Z';
-}
+static int is_letter_char(char c) { return c >= 'A' && c <= 'Z'; }
 
 static int is_space_char(char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
@@ -77,6 +77,17 @@ static int parse_rebus(const char* line, Rebus* rebus) {
             rebus->letters[rebus->num_letters++] = *c;
         }
 
+    for (int i = 0; i < rebus->num_letters; i++)
+        rebus->is_leading[i] = 0;
+
+    for (int i = 0; i < rebus->num_addends; i++) {
+        const char* w = rebus->addends[i];
+        if (strlen(w) > 1)
+            rebus->is_leading[rebus->letter_idx[(unsigned char)w[0]]] = 1;
+    }
+    if (strlen(rebus->result) > 1)
+        rebus->is_leading[rebus->letter_idx[(unsigned char)rebus->result[0]]] = 1;
+
     return rebus->num_addends >= 2 && rebus->num_letters <= MAX_LETTERS;
 }
 
@@ -88,25 +99,11 @@ static long word_value(const char* word, const int* digits, const Rebus* rebus) 
 }
 
 static int check_solution(const Rebus* rebus, const int* digits) {
-    if (has_leading_zero(rebus, digits)) return 0;
     long sum = 0;
     for (int i = 0; i < rebus->num_addends; i++)
         sum += word_value(rebus->addends[i], digits, rebus);
     return sum == word_value(rebus->result, digits, rebus);
 }
-
-
-static int has_leading_zero(const Rebus* rebus, const int* digits) {
-    for (int i = 0; i < rebus->num_addends; i++) {
-        const char* w = rebus->addends[i];
-        if (strlen(w) > 1 && digits[rebus->letter_idx[(unsigned char)w[0]]] == 0)
-            return 1;
-    }
-    if (strlen(rebus->result) > 1 && digits[rebus->letter_idx[(unsigned char)rebus->result[0]]] == 0)
-        return 1;
-    return 0;
-}
-
 
 static int digits[MAX_LETTERS];
 static int used[10];
@@ -117,6 +114,9 @@ static int solve_recursive(const Rebus* rebus, int idx) {
 
     for (int d = 0; d <= 9; d++) {
         if (used[d]) continue;
+
+        if (d == 0 && rebus->is_leading[idx]) continue;
+
         used[d] = 1;
         digits[idx] = d;
         if (solve_recursive(rebus, idx + 1)) return 1;
@@ -130,7 +130,6 @@ static int solve(const Rebus* rebus) {
     return solve_recursive(rebus, 0);
 }
 
-
 static void print_solution(const Rebus* rebus, const int* digits) {
     for (int i = 0; i < rebus->num_addends; i++) {
         if (i > 0) printf(" + ");
@@ -138,7 +137,6 @@ static void print_solution(const Rebus* rebus, const int* digits) {
     }
     printf(" = %ld\n", word_value(rebus->result, digits, rebus));
 }
-
 
 static void process_line(const char* line) {
     Rebus rebus;
@@ -161,7 +159,6 @@ static void process_line(const char* line) {
     printf("Time: %.6f s\n", elapsed);
 }
 
-
 static void run_keyboard_mode(void) {
     printf("Enter rebuses (empty string - exit):\n");
 
@@ -176,7 +173,6 @@ static void run_keyboard_mode(void) {
         printf("\n");
     }
 }
-
 
 static void run_file_mode(const char* path) {
     FILE* fp = fopen(path, "r");
@@ -196,22 +192,20 @@ static int main(int argc, char* argv[]) {
     }
 
     printf("Choose:\n");
-    printf("1 - Enter rebus whith keyboard\n");
+    printf("1 - Enter rebus with keyboard\n");
     printf("2 - Read from file\n");
     printf("0 - Exit\n\n");
     fflush(stdout);
 
     int mode = 0;
     if (scanf("%d", &mode) != 1) {
-        fprintf(stderr, "Incorrect choise\n");
+        fprintf(stderr, "Incorrect choice\n");
         return 1;
     }
     int ch;
     while ((ch = getchar()) != '\n' && ch != EOF) {}
 
-    if (mode == 0) {
-        return 0;
-    }
+    if (mode == 0) return 0;
 
     if (mode == 1) {
         run_keyboard_mode();
