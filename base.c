@@ -174,7 +174,6 @@ void compute_bounds(const Rebus* rebus, int start_idx,
                 long long t = c_rem[i]; c_rem[i] = c_rem[j]; c_rem[j] = t;
             }
 
-    /* сортировка свободных цифр по возрастанию */
     for (int i = 0; i < num_d - 1; i++)
         for (int j = i + 1; j < num_d; j++)
             if (d_avail[i] > d_avail[j]) {
