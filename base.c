@@ -157,39 +157,21 @@ int digits[MAX_LETTERS];
 int used[10];
 
 void compute_bounds(const Rebus* rebus, int start_idx,
-                    long long* min_rem, long long* max_rem) {
-    long long c_rem[MAX_LETTERS];
-    int d_avail[10];
-    int num_c = 0, num_d = 0;
-
-    for (int i = start_idx; i < rebus->num_letters; i++)
-        c_rem[num_c++] = rebus->coeff[i];
-
-    for (int d = 0; d <= 9; d++)
-        if (!used[d]) d_avail[num_d++] = d;
-
-    for (int i = 0; i < num_c - 1; i++)
-        for (int j = i + 1; j < num_c; j++)
-            if (c_rem[i] > c_rem[j]) {
-                long long t = c_rem[i]; c_rem[i] = c_rem[j]; c_rem[j] = t;
-            }
-
-    for (int i = 0; i < num_d - 1; i++)
-        for (int j = i + 1; j < num_d; j++)
-            if (d_avail[i] > d_avail[j]) {
-                int t = d_avail[i]; d_avail[i] = d_avail[j]; d_avail[j] = t;
-            }
-
+    long long* min_rem, long long* max_rem) {
     *min_rem = 0;
-    for (int i = 0; i < num_c; i++) {
-        int d = d_avail[num_d - 1 - i];
-        *min_rem += c_rem[i] * (long long)d;
-    }
-
     *max_rem = 0;
-    for (int i = 0; i < num_c; i++) {
-        int d = d_avail[i];
-        *max_rem += c_rem[i] * (long long)d;
+
+    for (int i = start_idx; i < rebus->num_letters; i++) {
+        long long c = rebus->coeff[i];
+        long long a = c * 0;
+        long long b = c * 9;
+        if (a > b) {
+            long long t = a;
+            a = b;
+            b = t;
+        }
+        *min_rem += a;
+        *max_rem += b;
     }
 }
 
